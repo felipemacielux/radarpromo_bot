@@ -47,7 +47,7 @@ navegador nem fazem requisições de rede.
 python main.py
 ```
 
-Isso cria as tabelas do SQLite (`data/radarpromo.db`), roda o pipeline uma
+Isso cria as tabelas do SQLite (`storage/radarpromo.db`, ou o caminho em `DB_PATH`), roda o pipeline uma
 vez e depois agenda execuções a cada 6 horas via APScheduler. Só a loja
 Mercado Livre está com `ativo: true` em `config.yaml` no momento — as
 demais (`shopee`, `amazon`, `shein`) ainda são placeholders.
@@ -67,7 +67,7 @@ O `Dockerfile` já inclui Chromium + Xvfb no mesmo container do scraper
 (sem depender de Selenium Grid remoto, preservando o patch anti-detecção
 do `undetected-chromedriver`). O `docker-compose.yml` não expõe nenhuma
 porta de entrada — só tráfego de saída — e usa `restart: unless-stopped`.
-O SQLite fica persistido no volume `./data:/app/data`.
+O SQLite fica persistido no volume `./storage:/app/storage`.
 
 ## Deploy no servidor (Ubuntu)
 

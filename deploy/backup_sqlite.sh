@@ -4,7 +4,7 @@
 set -eu
 
 PROJETO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-DB_PATH="$PROJETO_DIR/data/radarpromo.db"
+DB_PATH="$PROJETO_DIR/storage/radarpromo.db"
 BACKUP_DIR="$PROJETO_DIR/backups"
 DATA="$(date +%F)"
 

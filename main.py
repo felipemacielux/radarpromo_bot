@@ -16,7 +16,7 @@ from dotenv import load_dotenv
 
 from antidetect.backoff import backoff_manager
 from antidetect.captcha import CaptchaDetectedError
-from data.dedup import deve_republicar, salvar_ou_atualizar
+from data.dedup import salvar_ou_atualizar
 from data.models import criar_tabelas, get_connection
 from filtro import filtrar_ofertas
 from scrapers.amazon_scraper import AmazonScraper
@@ -62,17 +62,16 @@ def rodar_pipeline_loja(loja: str, config: dict) -> None:
         return
     logger.info("%s: %d ofertas coletadas", loja, len(ofertas))
 
-    aprovadas = filtrar_ofertas(ofertas, config)
-    logger.info("%s: %d ofertas aprovadas no filtro", loja, len(aprovadas))
-
-    dias_sem_repostar = config["filtro"]["dias_sem_repostar"]
+    # Grava tudo antes de filtrar: o histórico de preço precisa de toda observação.
     conn = get_connection()
     try:
-        for oferta in aprovadas:
-            if deve_republicar(conn, oferta["url"], dias_sem_repostar):
-                salvar_ou_atualizar(conn, oferta)
+        for oferta in ofertas:
+            salvar_ou_atualizar(conn, oferta)
     finally:
         conn.close()
+
+    aprovadas = filtrar_ofertas(ofertas, config)
+    logger.info("%s: %d ofertas aprovadas no filtro", loja, len(aprovadas))
 
     backoff_manager.registrar_sucesso(loja)
 

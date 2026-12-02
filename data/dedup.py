@@ -1,7 +1,8 @@
-"""Dedup por URL e histórico de preço (evita repostar, detecta desconto falso)."""
+"""Dedup por URL e histórico de preço (base para detectar desconto falso)."""
 
 import sqlite3
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from statistics import median
 
 
 def produto_existe(conn: sqlite3.Connection, url: str) -> bool:
@@ -9,61 +10,56 @@ def produto_existe(conn: sqlite3.Connection, url: str) -> bool:
     return cur.fetchone() is not None
 
 
-def deve_republicar(conn: sqlite3.Connection, url: str, dias: int) -> bool:
-    """True se o produto nunca foi visto ou não é republicado há `dias` dias."""
-    cur = conn.execute(
-        "SELECT ultima_vez_visto FROM produtos WHERE url = ?", (url,)
-    )
-    row = cur.fetchone()
-    if row is None:
-        return True
-
-    ultima_vez = datetime.fromisoformat(row["ultima_vez_visto"])
-    return datetime.now() - ultima_vez >= timedelta(days=dias)
+def mediana_preco(
+    conn: sqlite3.Connection, url: str, dias: int = 30, min_dias: int = 5
+) -> float | None:
+    """Mediana dos preços anteriores a hoje; None se houver menos de `min_dias` dias distintos."""
+    linhas = conn.execute(
+        """
+        SELECT preco, substr(visto_em, 1, 10) AS dia
+        FROM precos JOIN produtos ON produtos.id = precos.produto_id
+        WHERE url = ? AND visto_em >= ? AND visto_em < ?
+        """,
+        (url, (datetime.now() - timedelta(days=dias)).isoformat(), date.today().isoformat()),
+    ).fetchall()
+    if len({linha[1] for linha in linhas}) < min_dias:
+        return None
+    return float(median(linha[0] for linha in linhas))
 
 
 def salvar_ou_atualizar(conn: sqlite3.Connection, produto: dict) -> None:
+    """Grava o estado atual do produto e sempre registra uma observação de preço."""
     agora = datetime.now().isoformat()
+    campos = {
+        chave: produto.get(chave)
+        for chave in ("loja", "titulo", "url", "preco_atual", "preco_original",
+                      "desconto_pct", "avaliacao")
+    }
+    campos["agora"] = agora
 
-    if produto_existe(conn, produto["url"]):
-        conn.execute(
-            """
-            UPDATE produtos
-            SET preco_atual = ?,
-                preco_original = ?,
-                desconto_pct = ?,
-                avaliacao = ?,
-                ultima_vez_visto = ?
-            WHERE url = ?
-            """,
-            (
-                produto.get("preco_atual"),
-                produto.get("preco_original"),
-                produto.get("desconto_pct"),
-                produto.get("avaliacao"),
-                agora,
-                produto["url"],
-            ),
-        )
-    else:
+    with conn:
         conn.execute(
             """
             INSERT INTO produtos (
                 loja, titulo, url, preco_atual, preco_original,
                 desconto_pct, avaliacao, primeira_vez_visto, ultima_vez_visto
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (
+                :loja, :titulo, :url, :preco_atual, :preco_original,
+                :desconto_pct, :avaliacao, :agora, :agora
+            )
+            ON CONFLICT (url) DO UPDATE SET
+                titulo = excluded.titulo,
+                preco_atual = excluded.preco_atual,
+                preco_original = excluded.preco_original,
+                desconto_pct = excluded.desconto_pct,
+                avaliacao = excluded.avaliacao,
+                ultima_vez_visto = excluded.ultima_vez_visto
             """,
-            (
-                produto["loja"],
-                produto["titulo"],
-                produto["url"],
-                produto.get("preco_atual"),
-                produto.get("preco_original"),
-                produto.get("desconto_pct"),
-                produto.get("avaliacao"),
-                agora,
-                agora,
-            ),
+            campos,
         )
-
-    conn.commit()
+        if campos["preco_atual"] is not None:
+            conn.execute(
+                "INSERT INTO precos (produto_id, preco, visto_em)"
+                " SELECT id, :preco_atual, :agora FROM produtos WHERE url = :url",
+                campos,
+            )

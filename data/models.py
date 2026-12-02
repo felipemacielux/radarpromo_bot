@@ -1,9 +1,10 @@
-"""Schema SQLite da tabela `produtos` — dedup e histórico de preço."""
+"""Schema SQLite: tabela `produtos` (estado atual) e `precos` (histórico)."""
 
+import os
 import sqlite3
 from pathlib import Path
 
-DB_PATH = Path(__file__).resolve().parent / "radarpromo.db"
+DB_PATH_PADRAO = Path(__file__).resolve().parent.parent / "storage" / "radarpromo.db"
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS produtos (
@@ -20,11 +21,22 @@ CREATE TABLE IF NOT EXISTS produtos (
     primeira_vez_visto TEXT NOT NULL,
     ultima_vez_visto TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS precos (
+    produto_id INTEGER NOT NULL REFERENCES produtos(id),
+    preco REAL NOT NULL,
+    visto_em TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS precos_produto ON precos (produto_id, visto_em);
 """
+
+# CREATE TABLE IF NOT EXISTS não altera tabela existente: colunas novas entram aqui.
+_COLUNAS_NOVAS = ("imagem", "cupom", "categoria", "exportado_em")
 
 
 def get_connection() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
+    caminho = Path(os.getenv("DB_PATH") or DB_PATH_PADRAO)
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(caminho)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -32,7 +44,11 @@ def get_connection() -> sqlite3.Connection:
 def criar_tabelas(conn: sqlite3.Connection | None = None) -> None:
     fechar = conn is None
     conn = conn or get_connection()
-    conn.execute(_SCHEMA)
+    conn.executescript(_SCHEMA)
+    existentes = {linha[1] for linha in conn.execute("PRAGMA table_info(produtos)")}
+    for coluna in _COLUNAS_NOVAS:
+        if coluna not in existentes:
+            conn.execute(f"ALTER TABLE produtos ADD COLUMN {coluna} TEXT")
     conn.commit()
     if fechar:
         conn.close()

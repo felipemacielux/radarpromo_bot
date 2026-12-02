@@ -4,5 +4,8 @@ __pycache__/
 .pytest_cache/
 tests/
 .env
-data/*.db
+data/*.db*
+storage/
+backups/
+.superpowers/
 .git/
