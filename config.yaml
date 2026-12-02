@@ -11,6 +11,9 @@ filtro:
 alertas:
   execucoes_vazias: 3
 
+agendamento:
+  jitter_segundos: 900  # sorteia o início em torno de cada horario_execucao
+
 antidetect:
   captcha_backoff:
     base_minutos: 30

@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta
 
+from apscheduler.schedulers.background import BackgroundScheduler
+
 import main
 from antidetect.backoff import BackoffManager
 from antidetect.captcha import CaptchaDetectedError
@@ -109,3 +111,16 @@ def test_captcha_alerta_e_pausa_a_loja(tmp_path, monkeypatch):
     main.executar_loja("mercadolivre", main.carregar_config())
     assert len(avisos) == 1
     assert main.backoff_manager.esta_pausada("mercadolivre")
+
+
+def test_agendar_cria_um_job_por_horario_somente_para_lojas_ativas():
+    scheduler = BackgroundScheduler()
+    main.agendar(scheduler, main.carregar_config())
+    scheduler.start(paused=True)
+    jobs = scheduler.get_jobs()
+    scheduler.shutdown()
+
+    assert sorted(j.id for j in jobs) == ["mercadolivre-08:00", "mercadolivre-13:00", "mercadolivre-19:00"]
+    for job in jobs:
+        assert (job.max_instances, job.coalesce, job.misfire_grace_time) == (1, True, 3600)
+        assert job.trigger.jitter == 900

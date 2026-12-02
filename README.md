@@ -48,7 +48,7 @@ python main.py
 ```
 
 Isso cria as tabelas do SQLite (`storage/radarpromo.db`, ou o caminho em `DB_PATH`), roda o pipeline uma
-vez e depois agenda execuções a cada 6 horas via APScheduler. Só a loja
+vez e depois agenda execuções nos `horarios_execucao` do `config.yaml` (com variação aleatória) via APScheduler. Só a loja
 Mercado Livre está com `ativo: true` em `config.yaml` no momento — as
 demais (`shopee`, `amazon`, `shein`) ainda são placeholders.
 

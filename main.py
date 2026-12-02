@@ -11,8 +11,11 @@ import logging
 from pathlib import Path
 
 import yaml
+from apscheduler.executors.pool import ThreadPoolExecutor
 from apscheduler.schedulers.blocking import BlockingScheduler
 from dotenv import load_dotenv
+
+load_dotenv()
 
 from alertas import enviar_alerta
 from antidetect.backoff import backoff_manager
@@ -105,16 +108,33 @@ def rodar_pipeline_completo() -> None:
             executar_loja(loja, config)
 
 
+def _executar_agendado(loja: str) -> None:
+    executar_loja(loja, carregar_config())
+
+
+def agendar(scheduler, config: dict) -> None:
+    for loja, dados_loja in config["lojas"].items():
+        if not dados_loja.get("ativo", False):
+            continue
+        for horario in dados_loja["horarios_execucao"]:
+            hora, minuto = horario.split(":")
+            scheduler.add_job(
+                _executar_agendado, "cron", args=[loja], id=f"{loja}-{horario}",
+                hour=int(hora), minute=int(minuto),
+                jitter=config["agendamento"]["jitter_segundos"],  # nunca em horário exato
+                max_instances=1, coalesce=True, misfire_grace_time=3600,
+            )
+
+
 def main() -> None:
-    load_dotenv()
     criar_tabelas()
 
-    scheduler = BlockingScheduler()
-    scheduler.add_job(rodar_pipeline_completo, "interval", hours=6)
+    # Um worker só: nunca dois Chromes ao mesmo tempo.
+    scheduler = BlockingScheduler(executors={"default": ThreadPoolExecutor(1)})
+    agendar(scheduler, carregar_config())
+    scheduler.add_job(rodar_pipeline_completo, misfire_grace_time=3600)  # uma vez na partida
 
-    logger.info("RadarPromo scraper iniciado. Rodando pipeline uma vez agora.")
-    rodar_pipeline_completo()
-
+    logger.info("RadarPromo scraper iniciado.")
     scheduler.start()
 
 
