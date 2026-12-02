@@ -6,6 +6,7 @@ passar a retornar listas vazias (sinal de que o Mercado Livre mudou o markup).
 """
 
 import logging
+from urllib.parse import parse_qs, quote, urlsplit
 
 from selenium.common.exceptions import NoSuchElementException
 from selenium.webdriver.common.by import By
@@ -29,6 +30,36 @@ def _texto_para_preco(texto: str) -> float | None:
         return float(limpo)
     except ValueError:
         return None
+
+
+def canonicalizar_url(url: str) -> str | None:
+    """URL estável e sem tracking; None para redirect de anúncio (click1)."""
+    partes = urlsplit(url)
+    if partes.netloc.startswith("click"):
+        return None
+    base = f"{partes.scheme}://{partes.netloc}{partes.path}"
+    consulta = parse_qs(partes.query)
+    filtro = consulta.get("pdp_filters", [""])[0]
+    wid = (parse_qs(partes.fragment).get("wid") or consulta.get("wid") or [""])[0]
+    # Verificado em 2026-12-02: sem fixar o anúncio, o catálogo pode mostrar preço maior.
+    if wid:
+        filtro = f"item_id:{wid}"
+    return f"{base}?pdp_filters={quote(filtro)}" if filtro else base
+
+
+def _montar_preco(inteiro: str, centavos: str | None) -> float | None:
+    valor = _texto_para_preco(inteiro)
+    if valor is None:
+        return None
+    centavos = (centavos or "").strip()
+    return round(valor + int(centavos) / 100, 2) if centavos.isdigit() else valor
+
+
+def _escolher_imagem(atributos: dict) -> str | None:
+    # data-src/srcset primeiro: com lazy-load o src pode ser só um placeholder.
+    candidatos = (atributos.get("data-src"), atributos.get("src"),
+                  (atributos.get("srcset") or "").split(" ")[0])
+    return next((c for c in candidatos if c and c.startswith("https://")), None)
 
 
 def _texto_para_avaliacao(texto: str) -> float | None:
@@ -86,11 +117,12 @@ class MercadoLivreScraper(BaseScraper):
         except NoSuchElementException:
             return None
 
+        link = canonicalizar_url(link) if link else None
         if not titulo or not link:
             return None
 
-        preco_atual = self._preco_opcional(card, seletores["preco_atual"])
-        preco_original = self._preco_opcional(card, seletores["preco_original"])
+        preco_atual = self._preco_opcional(card, seletores, "preco_atual")
+        preco_original = self._preco_opcional(card, seletores, "preco_original")
         avaliacao = self._avaliacao_opcional(card, seletores["avaliacao"])
 
         if preco_atual is None:
@@ -110,15 +142,30 @@ class MercadoLivreScraper(BaseScraper):
             "preco_original": preco_original,
             "desconto_pct": desconto_pct,
             "avaliacao": avaliacao,
+            "imagem": self._imagem_opcional(card, seletores["imagem"]),
         }
 
     @staticmethod
-    def _preco_opcional(card, seletor: str) -> float | None:
+    def _preco_opcional(card, seletores: dict, campo: str) -> float | None:
+        try:
+            inteiro = card.find_element(By.CSS_SELECTOR, seletores[campo]).text
+        except NoSuchElementException:
+            return None
+        try:
+            centavos = card.find_element(By.CSS_SELECTOR, seletores[f"{campo}_centavos"]).text
+        except NoSuchElementException:
+            centavos = None
+        return _montar_preco(inteiro, centavos)
+
+    @staticmethod
+    def _imagem_opcional(card, seletor: str) -> str | None:
         try:
             elemento = card.find_element(By.CSS_SELECTOR, seletor)
         except NoSuchElementException:
             return None
-        return _texto_para_preco(elemento.text)
+        return _escolher_imagem(
+            {nome: elemento.get_attribute(nome) for nome in ("data-src", "src", "srcset")}
+        )
 
     @staticmethod
     def _avaliacao_opcional(card, seletor: str) -> float | None:

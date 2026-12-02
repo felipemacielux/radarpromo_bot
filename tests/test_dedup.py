@@ -98,3 +98,9 @@ def test_get_connection_cria_a_pasta_do_banco(tmp_path, monkeypatch):
     monkeypatch.setenv("DB_PATH", str(tmp_path / "nova" / "banco.db"))
     get_connection().close()
     assert (tmp_path / "nova" / "banco.db").exists()
+
+
+def test_imagem_e_gravada_e_nao_e_apagada_por_observacao_sem_imagem(conn):
+    salvar_ou_atualizar(conn, _produto(imagem="https://i/a.jpg"))
+    salvar_ou_atualizar(conn, _produto())
+    assert conn.execute("SELECT imagem FROM produtos").fetchone()[0] == "https://i/a.jpg"

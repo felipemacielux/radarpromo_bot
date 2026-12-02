@@ -26,7 +26,10 @@ lojas:
       lista_produtos: ".poly-card"
       titulo: ".poly-component__title"
       preco_atual: ".poly-price__current .andes-money-amount__fraction"
+      preco_atual_centavos: ".poly-price__current .andes-money-amount__cents"
       preco_original: "s .andes-money-amount__fraction"
+      preco_original_centavos: "s .andes-money-amount__cents"
+      imagem: "img.poly-component__picture"
       avaliacao: ".poly-component__review-compacted .polylabel-label"
       link: ".poly-component__title"
 

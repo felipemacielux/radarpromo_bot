@@ -9,6 +9,7 @@ Cada implementação retorna uma lista de dicts com a estrutura:
         "preco_original": float,
         "desconto_pct": float,
         "avaliacao": float,
+        "imagem": str | None,    # URL https
     }
 
 Scrapers nunca devem importar nada de `affiliate/` — essa camada só lida

@@ -33,7 +33,7 @@ def salvar_ou_atualizar(conn: sqlite3.Connection, produto: dict) -> None:
     campos = {
         chave: produto.get(chave)
         for chave in ("loja", "titulo", "url", "preco_atual", "preco_original",
-                      "desconto_pct", "avaliacao")
+                      "desconto_pct", "avaliacao", "imagem")
     }
     campos["agora"] = agora
 
@@ -42,10 +42,10 @@ def salvar_ou_atualizar(conn: sqlite3.Connection, produto: dict) -> None:
             """
             INSERT INTO produtos (
                 loja, titulo, url, preco_atual, preco_original,
-                desconto_pct, avaliacao, primeira_vez_visto, ultima_vez_visto
+                desconto_pct, avaliacao, imagem, primeira_vez_visto, ultima_vez_visto
             ) VALUES (
                 :loja, :titulo, :url, :preco_atual, :preco_original,
-                :desconto_pct, :avaliacao, :agora, :agora
+                :desconto_pct, :avaliacao, :imagem, :agora, :agora
             )
             ON CONFLICT (url) DO UPDATE SET
                 titulo = excluded.titulo,
@@ -53,6 +53,7 @@ def salvar_ou_atualizar(conn: sqlite3.Connection, produto: dict) -> None:
                 preco_original = excluded.preco_original,
                 desconto_pct = excluded.desconto_pct,
                 avaliacao = excluded.avaliacao,
+                imagem = COALESCE(excluded.imagem, imagem),
                 ultima_vez_visto = excluded.ultima_vez_visto
             """,
             campos,
