@@ -16,9 +16,9 @@ from dotenv import load_dotenv
 
 from antidetect.backoff import backoff_manager
 from antidetect.captcha import CaptchaDetectedError
-from data.dedup import salvar_ou_atualizar
+from data.dedup import mediana_preco, salvar_ou_atualizar
 from data.models import criar_tabelas, get_connection
-from filtro import filtrar_ofertas
+from filtro import desconto_real, filtrar_ofertas
 from scrapers.amazon_scraper import AmazonScraper
 from scrapers.mercadolivre_scraper import MercadoLivreScraper
 from scrapers.shein_scraper import SheinScraper
@@ -66,6 +66,9 @@ def rodar_pipeline_loja(loja: str, config: dict) -> None:
     conn = get_connection()
     try:
         for oferta in ofertas:
+            oferta["desconto_pct"] = desconto_real(
+                oferta["preco_atual"], oferta["preco_original"], mediana_preco(conn, oferta["url"])
+            )
             salvar_ou_atualizar(conn, oferta)
     finally:
         conn.close()

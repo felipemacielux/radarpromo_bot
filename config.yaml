@@ -5,7 +5,8 @@
 filtro:
   desconto_minimo_pct: 20
   avaliacao_minima: 4.0
-  dias_sem_repostar: 7
+  desconto_minimo_sem_avaliacao_pct: 30
+  dias_sem_repostar: 7  # ainda não usado: volta com o envio ao WhatsApp
 
 antidetect:
   captcha_backoff:
