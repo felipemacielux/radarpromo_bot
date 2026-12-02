@@ -3,4 +3,5 @@ selenium>=4.20
 apscheduler>=3.10
 python-dotenv>=1.0
 pyyaml>=6.0
+setuptools
 pytest>=8.0

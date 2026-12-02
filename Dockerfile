@@ -5,6 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         chromium-driver \
         xvfb \
         sqlite3 \
+        tzdata \
         && rm -rf /var/lib/apt/lists/*
 
 ENV DISPLAY=:99
@@ -16,4 +17,4 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-CMD ["sh", "-c", "Xvfb :99 -screen 0 1920x1080x24 & exec python main.py"]
+CMD ["sh", "-c", "rm -f /tmp/.X99-lock; Xvfb :99 -screen 0 1920x1080x24 & sleep 2; exec python main.py"]
