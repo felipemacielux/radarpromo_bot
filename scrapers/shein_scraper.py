@@ -24,5 +24,8 @@ class SheinScraper(BaseScraper):
     def buscar_ofertas(self) -> list[dict]:
         # TODO: decidir entre scraping de DOM ou consumo direto de
         # endpoints internos mapeados via DevTools/Network, depois
-        # implementar extração usando os seletores de config.yaml.
+        # implementar extração usando os seletores de config.yaml. Se optar
+        # por scraping de DOM, chamar antidetect.captcha.verificar_captcha
+        # (driver) após cada navegação (deixar CaptchaDetectedError
+        # propagar, não capturar aqui).
         return []

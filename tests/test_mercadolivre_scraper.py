@@ -1,3 +1,6 @@
+import pytest
+
+from scrapers import mercadolivre_scraper as ml
 from scrapers.mercadolivre_scraper import _texto_para_avaliacao, _texto_para_preco
 
 
@@ -23,3 +26,20 @@ def test_texto_para_avaliacao_valido():
 
 def test_texto_para_avaliacao_vazia_retorna_none():
     assert _texto_para_avaliacao("") is None
+
+
+def test_proxy_e_sorteado_a_cada_execucao(monkeypatch):
+    usados = []
+
+    def _driver_falso(proxy=None, user_agent=None):
+        usados.append(proxy)
+        raise RuntimeError("parar aqui")
+
+    monkeypatch.setenv("PROXY_LIST", "p1,p2")
+    monkeypatch.setattr("random.choice", lambda itens: itens[-1])
+    monkeypatch.setattr(ml, "criar_driver", _driver_falso)
+
+    with pytest.raises(RuntimeError):
+        ml.MercadoLivreScraper({"seletores_css": {}, "rate_limit_segundos": {}}).buscar_ofertas()
+
+    assert usados == ["p2"]

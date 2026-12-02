@@ -23,7 +23,8 @@ class AmazonScraper(BaseScraper):
     def buscar_ofertas(self) -> list[dict]:
         # TODO: abrir driver via criar_driver(), navegar com rate limit
         # mais conservador que as demais lojas, aplicar antidetect.behavior
-        # e extrair produtos usando os seletores de config.yaml. Se
-        # aparecer CAPTCHA, pausar esta loja com backoff — nunca resolver
-        # automaticamente.
+        # e extrair produtos usando os seletores de config.yaml. Chamar
+        # antidetect.captcha.verificar_captcha(driver) após cada navegação
+        # (deixar CaptchaDetectedError propagar, não capturar aqui) — o
+        # main.py já pausa a loja com backoff ao receber essa exceção.
         return []

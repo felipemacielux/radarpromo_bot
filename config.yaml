@@ -7,6 +7,11 @@ filtro:
   avaliacao_minima: 4.0
   dias_sem_repostar: 7
 
+antidetect:
+  captcha_backoff:
+    base_minutos: 30
+    max_minutos: 720
+
 lojas:
   mercadolivre:
     ativo: true

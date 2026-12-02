@@ -20,6 +20,8 @@ class ShopeeScraper(BaseScraper):
 
     def buscar_ofertas(self) -> list[dict]:
         # TODO: abrir driver via criar_driver(), navegar, aplicar
-        # antidetect.behavior (delay_humanizado / scroll_gradual) e
+        # antidetect.behavior (delay_humanizado / scroll_gradual), chamar
+        # antidetect.captcha.verificar_captcha(driver) após cada navegação
+        # (deixar CaptchaDetectedError propagar, não capturar aqui) e
         # extrair produtos usando os seletores de config.yaml.
         return []

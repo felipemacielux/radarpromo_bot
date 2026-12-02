@@ -11,6 +11,7 @@ from selenium.common.exceptions import NoSuchElementException
 from selenium.webdriver.common.by import By
 
 from antidetect.behavior import delay_humanizado, scroll_gradual
+from antidetect.captcha import CaptchaDetectedError, verificar_captcha
 from antidetect.driver_factory import criar_driver
 from antidetect.proxy_manager import ProxyManager
 from antidetect.user_agents import UserAgentManager
@@ -54,20 +55,24 @@ class MercadoLivreScraper(BaseScraper):
         url = self.config.get("url_ofertas", URL_OFERTAS_PADRAO)
 
         driver = criar_driver(
-            proxy=self._proxy_manager.get_proxy(),
+            proxy=self._proxy_manager.get_proxy_aleatorio(),
             user_agent=self._user_agent_manager.get_user_agent_aleatorio(),
         )
         ofertas: list[dict] = []
         try:
             driver.get(url)
+            verificar_captcha(driver)
             delay_humanizado(rate_limit["min"], rate_limit["max"])
             scroll_gradual(driver)
+            verificar_captcha(driver)
 
             cards = driver.find_elements(By.CSS_SELECTOR, seletores["lista_produtos"])
             for card in cards:
                 oferta = self._extrair_oferta(card, seletores)
                 if oferta is not None:
                     ofertas.append(oferta)
+        except CaptchaDetectedError:
+            raise
         except Exception:
             logger.exception("Falha ao coletar ofertas do Mercado Livre")
             return []

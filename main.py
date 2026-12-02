@@ -14,6 +14,8 @@ import yaml
 from apscheduler.schedulers.blocking import BlockingScheduler
 from dotenv import load_dotenv
 
+from antidetect.backoff import backoff_manager
+from antidetect.captcha import CaptchaDetectedError
 from data.dedup import deve_republicar, salvar_ou_atualizar
 from data.models import criar_tabelas, get_connection
 from filtro import filtrar_ofertas
@@ -41,11 +43,23 @@ def carregar_config() -> dict:
 
 
 def rodar_pipeline_loja(loja: str, config: dict) -> None:
+    if backoff_manager.esta_pausada(loja):
+        logger.warning("%s pausada por CAPTCHA — pulando esta execução", loja)
+        return
+
     scraper_cls = SCRAPERS_POR_LOJA[loja]
     scraper = scraper_cls(config["lojas"][loja])
 
     logger.info("Coletando ofertas: %s", loja)
-    ofertas = scraper.buscar_ofertas()
+    captcha_backoff = config["antidetect"]["captcha_backoff"]
+    try:
+        ofertas = scraper.buscar_ofertas()
+    except CaptchaDetectedError:
+        backoff_manager.registrar_captcha(
+            loja, captcha_backoff["base_minutos"], captcha_backoff["max_minutos"]
+        )
+        logger.error("%s: CAPTCHA detectado — loja pausada com backoff", loja)
+        return
     logger.info("%s: %d ofertas coletadas", loja, len(ofertas))
 
     aprovadas = filtrar_ofertas(ofertas, config)
@@ -59,6 +73,8 @@ def rodar_pipeline_loja(loja: str, config: dict) -> None:
                 salvar_ou_atualizar(conn, oferta)
     finally:
         conn.close()
+
+    backoff_manager.registrar_sucesso(loja)
 
 
 def rodar_pipeline_completo() -> None:
