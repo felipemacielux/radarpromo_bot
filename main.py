@@ -14,6 +14,7 @@ import yaml
 from apscheduler.schedulers.blocking import BlockingScheduler
 from dotenv import load_dotenv
 
+from alertas import enviar_alerta
 from antidetect.backoff import backoff_manager
 from antidetect.captcha import CaptchaDetectedError
 from data.dedup import mediana_preco, salvar_ou_atualizar
@@ -42,6 +43,9 @@ def carregar_config() -> dict:
         return yaml.safe_load(f)
 
 
+_execucoes_vazias: dict[str, int] = {}
+
+
 def rodar_pipeline_loja(loja: str, config: dict) -> None:
     if backoff_manager.esta_pausada(loja):
         logger.warning("%s pausada por CAPTCHA — pulando esta execução", loja)
@@ -58,9 +62,15 @@ def rodar_pipeline_loja(loja: str, config: dict) -> None:
         backoff_manager.registrar_captcha(
             loja, captcha_backoff["base_minutos"], captcha_backoff["max_minutos"]
         )
-        logger.error("%s: CAPTCHA detectado — loja pausada com backoff", loja)
+        enviar_alerta(f"{loja}: CAPTCHA ou bloqueio, loja pausada com backoff")
         return
     logger.info("%s: %d ofertas coletadas", loja, len(ofertas))
+    if not ofertas:
+        _execucoes_vazias[loja] = _execucoes_vazias.get(loja, 0) + 1
+        if _execucoes_vazias[loja] == config["alertas"]["execucoes_vazias"]:
+            enviar_alerta(f"{loja}: {_execucoes_vazias[loja]} execuções seguidas sem ofertas")
+        return
+    _execucoes_vazias[loja] = 0
 
     # Grava tudo antes de filtrar: o histórico de preço precisa de toda observação.
     conn = get_connection()
@@ -79,12 +89,20 @@ def rodar_pipeline_loja(loja: str, config: dict) -> None:
     backoff_manager.registrar_sucesso(loja)
 
 
+def executar_loja(loja: str, config: dict) -> None:
+    """Roda uma loja sem deixar a falha dela derrubar o resto."""
+    try:
+        rodar_pipeline_loja(loja, config)
+    except Exception as erro:
+        logger.exception("%s: falha na execução", loja)
+        enviar_alerta(f"{loja}: falha na execução ({type(erro).__name__})")
+
+
 def rodar_pipeline_completo() -> None:
     config = carregar_config()
     for loja, dados_loja in config["lojas"].items():
-        if not dados_loja.get("ativo", False):
-            continue
-        rodar_pipeline_loja(loja, config)
+        if dados_loja.get("ativo", False):
+            executar_loja(loja, config)
 
 
 def main() -> None:

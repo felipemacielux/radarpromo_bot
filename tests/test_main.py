@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta
 
 import main
+from antidetect.backoff import BackoffManager
+from antidetect.captcha import CaptchaDetectedError
 from data.dedup import salvar_ou_atualizar
 from data.models import criar_tabelas, get_connection
 
@@ -46,3 +48,64 @@ def test_desconto_gravado_usa_a_mediana_do_historico(tmp_path, monkeypatch):
     # 100 "de tabela", mas o preço já era 99 há dias: desconto real é zero.
     assert conn.execute("SELECT desconto_pct FROM produtos").fetchone()[0] == 0.0
     conn.close()
+
+
+def _preparar(tmp_path, monkeypatch, resultado, loja="mercadolivre"):
+    class _Falso(_Scraper):
+        def buscar_ofertas(self):
+            if isinstance(resultado[0], Exception):
+                raise resultado[0]
+            return [dict(o) for o in resultado[0]]
+
+    avisos = []
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "banco.db"))
+    monkeypatch.setitem(main.SCRAPERS_POR_LOJA, loja, _Falso)
+    monkeypatch.setattr(main, "enviar_alerta", avisos.append)
+    monkeypatch.setattr(main, "backoff_manager", BackoffManager())
+    monkeypatch.setattr(main, "_execucoes_vazias", {})
+    criar_tabelas()
+    return avisos
+
+
+def test_terceira_execucao_vazia_alerta_uma_unica_vez(tmp_path, monkeypatch):
+    resultado = [[]]
+    avisos = _preparar(tmp_path, monkeypatch, resultado)
+    for esperado in (0, 0, 1, 1):
+        main.executar_loja("mercadolivre", main.carregar_config())
+        assert len(avisos) == esperado
+
+
+def test_execucao_com_ofertas_zera_a_contagem(tmp_path, monkeypatch):
+    resultado = [[]]
+    avisos = _preparar(tmp_path, monkeypatch, resultado)
+    for ofertas in ([], [], _Scraper.ofertas, [], []):
+        resultado[0] = ofertas
+        main.executar_loja("mercadolivre", main.carregar_config())
+    assert avisos == []
+
+
+def test_erro_em_uma_loja_alerta_e_nao_impede_a_outra(tmp_path, monkeypatch):
+    avisos = _preparar(tmp_path, monkeypatch, [RuntimeError("quebrou")])
+    rodadas = []
+
+    class _Ok(_Scraper):
+        def buscar_ofertas(self):
+            rodadas.append(1)
+            return []
+
+    monkeypatch.setitem(main.SCRAPERS_POR_LOJA, "shopee", _Ok)
+    config = main.carregar_config()
+    config["lojas"]["shopee"]["ativo"] = True
+    monkeypatch.setattr(main, "carregar_config", lambda: config)
+
+    main.rodar_pipeline_completo()
+
+    assert rodadas == [1]
+    assert len(avisos) == 1 and "mercadolivre" in avisos[0]
+
+
+def test_captcha_alerta_e_pausa_a_loja(tmp_path, monkeypatch):
+    avisos = _preparar(tmp_path, monkeypatch, [CaptchaDetectedError("x")])
+    main.executar_loja("mercadolivre", main.carregar_config())
+    assert len(avisos) == 1
+    assert main.backoff_manager.esta_pausada("mercadolivre")

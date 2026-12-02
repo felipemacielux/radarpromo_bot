@@ -5,19 +5,16 @@ validados por inspeção real da página em 2026-09-08; revalidar se o scraper
 passar a retornar listas vazias (sinal de que o Mercado Livre mudou o markup).
 """
 
-import logging
 from urllib.parse import parse_qs, quote, urlsplit
 
 from selenium.common.exceptions import NoSuchElementException
 from selenium.webdriver.common.by import By
 
 from antidetect.behavior import delay_humanizado, scroll_gradual
-from antidetect.captcha import CaptchaDetectedError, verificar_captcha
+from antidetect.captcha import verificar_captcha
 from antidetect.driver_factory import criar_driver
 from antidetect.proxy_manager import ProxyManager
 from scrapers.base_scraper import BaseScraper
-
-logger = logging.getLogger("radarpromo.scrapers.mercadolivre")
 
 URL_OFERTAS_PADRAO = "https://www.mercadolivre.com.br/ofertas"
 
@@ -98,11 +95,6 @@ class MercadoLivreScraper(BaseScraper):
                 oferta = self._extrair_oferta(card, seletores)
                 if oferta is not None:
                     ofertas.append(oferta)
-        except CaptchaDetectedError:
-            raise
-        except Exception:
-            logger.exception("Falha ao coletar ofertas do Mercado Livre")
-            return []
         finally:
             driver.quit()
 

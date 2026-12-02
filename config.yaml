@@ -8,6 +8,9 @@ filtro:
   desconto_minimo_sem_avaliacao_pct: 30
   dias_sem_repostar: 7  # ainda não usado: volta com o envio ao WhatsApp
 
+alertas:
+  execucoes_vazias: 3
+
 antidetect:
   captcha_backoff:
     base_minutos: 30
