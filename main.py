@@ -1,10 +1,8 @@
 """Orquestrador do pipeline de coleta e catalogação.
 
-[Scrapers] -> [filtro] -> [dedup/SQLite]
+[Scrapers] -> [dedup/SQLite] -> [filtro] -> [exporter/ofertas.json]
 
-A resolução de link de afiliado (affiliate/link_resolver.py) não entra
-aqui: fica reservada para o módulo de publicação, que ainda não existe
-neste repositório.
+A resolução de link de afiliado acontece só dentro do exporter.
 """
 
 import logging
@@ -22,6 +20,7 @@ from antidetect.backoff import backoff_manager
 from antidetect.captcha import CaptchaDetectedError
 from data.dedup import mediana_preco, salvar_ou_atualizar
 from data.models import criar_tabelas, get_connection
+from exporter.site_updater import publicar
 from filtro import desconto_real, filtrar_ofertas
 from scrapers.amazon_scraper import AmazonScraper
 from scrapers.mercadolivre_scraper import MercadoLivreScraper
@@ -96,6 +95,11 @@ def executar_loja(loja: str, config: dict) -> None:
     """Roda uma loja sem deixar a falha dela derrubar o resto."""
     try:
         rodar_pipeline_loja(loja, config)
+        conn = get_connection()
+        try:
+            publicar(conn)
+        finally:
+            conn.close()
     except Exception as erro:
         logger.exception("%s: falha na execução", loja)
         enviar_alerta(f"{loja}: falha na execução ({type(erro).__name__})")

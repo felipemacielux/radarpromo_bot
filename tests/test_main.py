@@ -124,3 +124,11 @@ def test_agendar_cria_um_job_por_horario_somente_para_lojas_ativas():
     for job in jobs:
         assert (job.max_instances, job.coalesce, job.misfire_grace_time) == (1, True, 3600)
         assert job.trigger.jitter == 900
+
+
+def test_exporta_depois_de_cada_execucao(tmp_path, monkeypatch):
+    _preparar(tmp_path, monkeypatch, [[]])
+    chamadas = []
+    monkeypatch.setattr(main, "publicar", lambda conn: chamadas.append(1))
+    main.executar_loja("mercadolivre", main.carregar_config())
+    assert chamadas == [1]

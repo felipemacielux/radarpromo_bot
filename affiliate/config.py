@@ -25,3 +25,6 @@ AFILIADO_TAG = {
     "aliexpress": os.getenv("ALIEXPRESS_AFFILIATE_TAG", ""),
     "shein": os.getenv("SHEIN_AFFILIATE_TAG", ""),
 }
+
+# Mercado Livre: valor do parâmetro matt_tool (o matt_word vai em ML_AFFILIATE_TAG).
+ML_AFFILIATE_TOOL = os.getenv("ML_AFFILIATE_TOOL", "")
