@@ -2,7 +2,7 @@
 
 Módulo de scraping/catalogação do RadarPromo: descobre ofertas (Mercado
 Livre, Shopee, Amazon, Shein), filtra por desconto/avaliação e persiste em
-SQLite para dedup e histórico de preço. Ver `claude.md` para o contexto
+SQLite para dedup e histórico de preço. Ver `CLAUDE.md` para o contexto
 completo do projeto e as decisões arquiteturais.
 
 ## Requisitos
