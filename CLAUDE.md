@@ -38,7 +38,7 @@ O usuário definiu explicitamente que quer robustez contra bloqueio/CAPTCHA desd
 - Rodar com Xvfb (display virtual), evitar `headless=True` puro
 - Delays aleatórios entre ações (nunca intervalos fixos)
 - Rotação de proxies (pool configurável via `.env`, nunca hardcoded)
-- User-Agent fixo durante uma sessão de scraping, rotacionado apenas entre execuções
+- Nunca sobrescrever o User-Agent: usar o do Chromium instalado (UA diferente do navegador real gera bloqueio, confirmado no Mercado Livre em 2026-12-02)
 - Rate limit configurável POR LOJA (Amazon é mais rígida que Mercado Livre)
 - Se aparecer CAPTCHA: pausar aquela loja com backoff, NUNCA tentar resolver automaticamente
 

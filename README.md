@@ -82,7 +82,7 @@ O SQLite fica persistido no volume `./storage:/app/storage`.
 
 ```
 scrapers/     # um módulo por loja, herda de base_scraper.py
-antidetect/   # driver factory, proxies, delays humanizados, rotação de UA
+antidetect/   # driver factory, proxies, delays humanizados, CAPTCHA/backoff
 affiliate/    # único ponto que resolve URL bruta -> link de afiliado
 data/         # schema SQLite + dedup/histórico de preço
 filtro.py     # regras de desconto mínimo / avaliação mínima

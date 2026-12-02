@@ -14,7 +14,6 @@ from antidetect.behavior import delay_humanizado, scroll_gradual
 from antidetect.captcha import CaptchaDetectedError, verificar_captcha
 from antidetect.driver_factory import criar_driver
 from antidetect.proxy_manager import ProxyManager
-from antidetect.user_agents import UserAgentManager
 from scrapers.base_scraper import BaseScraper
 
 logger = logging.getLogger("radarpromo.scrapers.mercadolivre")
@@ -47,17 +46,14 @@ class MercadoLivreScraper(BaseScraper):
     def __init__(self, config: dict) -> None:
         super().__init__(config)
         self._proxy_manager = ProxyManager()
-        self._user_agent_manager = UserAgentManager()
 
     def buscar_ofertas(self) -> list[dict]:
         seletores = self.config["seletores_css"]
         rate_limit = self.config["rate_limit_segundos"]
         url = self.config.get("url_ofertas", URL_OFERTAS_PADRAO)
 
-        driver = criar_driver(
-            proxy=self._proxy_manager.get_proxy_aleatorio(),
-            user_agent=self._user_agent_manager.get_user_agent_aleatorio(),
-        )
+        # Sem override de User-Agent: divergir do navegador real gera bloqueio.
+        driver = criar_driver(proxy=self._proxy_manager.get_proxy_aleatorio())
         ofertas: list[dict] = []
         try:
             driver.get(url)

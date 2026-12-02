@@ -24,14 +24,11 @@ def _versao_chromium() -> int | None:
     return versao_major(saida)
 
 
-def criar_driver(proxy: str | None = None, user_agent: str | None = None) -> uc.Chrome:
+def criar_driver(proxy: str | None = None) -> uc.Chrome:
     options = uc.ChromeOptions()
 
     if proxy:
         options.add_argument(f"--proxy-server={proxy}")
-
-    if user_agent:
-        options.add_argument(f"--user-agent={user_agent}")
 
     options.add_argument("--disable-blink-features=AutomationControlled")
 

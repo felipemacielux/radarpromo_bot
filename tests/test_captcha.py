@@ -55,3 +55,8 @@ def test_verificar_captcha_nao_levanta_em_pagina_normal():
 def test_verificar_captcha_levanta_quando_detectado():
     with pytest.raises(CaptchaDetectedError):
         verificar_captcha(_DriverFalso(texto="unusual traffic detected"))
+
+
+def test_detecta_pagina_de_verificacao_de_conta_do_mercado_livre():
+    url = "https://www.mercadolivre.com.br/gz/account-verification?go=https%3A%2F%2Fx"
+    assert captcha_detectado(_DriverFalso(title="Mercado Libre", url=url)) is True

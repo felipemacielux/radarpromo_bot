@@ -31,7 +31,7 @@ def test_texto_para_avaliacao_vazia_retorna_none():
 def test_proxy_e_sorteado_a_cada_execucao(monkeypatch):
     usados = []
 
-    def _driver_falso(proxy=None, user_agent=None):
+    def _driver_falso(proxy=None):
         usados.append(proxy)
         raise RuntimeError("parar aqui")
 
@@ -43,3 +43,18 @@ def test_proxy_e_sorteado_a_cada_execucao(monkeypatch):
         ml.MercadoLivreScraper({"seletores_css": {}, "rate_limit_segundos": {}}).buscar_ofertas()
 
     assert usados == ["p2"]
+
+
+def test_nao_sobrescreve_o_user_agent(monkeypatch):
+    chamadas = []
+
+    def _driver_falso(**kwargs):
+        chamadas.append(kwargs)
+        raise RuntimeError("parar aqui")
+
+    monkeypatch.setattr(ml, "criar_driver", _driver_falso)
+
+    with pytest.raises(RuntimeError):
+        ml.MercadoLivreScraper({"seletores_css": {}, "rate_limit_segundos": {}}).buscar_ofertas()
+
+    assert "user_agent" not in chamadas[0]

@@ -18,6 +18,7 @@ MARCADORES_CAPTCHA = [
     "digite os caracteres",
     "perimeterx",
     "datadome",
+    "account-verification",  # bloqueio do Mercado Livre (redireciona para login)
 ]
 
 
