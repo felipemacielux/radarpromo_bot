@@ -18,6 +18,7 @@ load_dotenv()
 from alertas import enviar_alerta
 from antidetect.backoff import backoff_manager
 from antidetect.captcha import CaptchaDetectedError
+from antidetect.webshare import sincronizar_ip
 from data.dedup import mediana_preco, salvar_ou_atualizar
 from data.models import criar_tabelas, get_connection
 from exporter.site_updater import publicar
@@ -53,6 +54,7 @@ def rodar_pipeline_loja(loja: str, config: dict) -> None:
         logger.warning("%s pausada por CAPTCHA — pulando esta execução", loja)
         return
 
+    sincronizar_ip()
     scraper_cls = SCRAPERS_POR_LOJA[loja]
     scraper = scraper_cls(config["lojas"][loja])
 

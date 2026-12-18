@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 
+import pytest
 from apscheduler.schedulers.background import BackgroundScheduler
 
 import main
@@ -7,6 +8,12 @@ from antidetect.backoff import BackoffManager
 from antidetect.captcha import CaptchaDetectedError
 from data.dedup import salvar_ou_atualizar
 from data.models import criar_tabelas, get_connection
+
+
+@pytest.fixture(autouse=True)
+def _sem_webshare(monkeypatch):
+    # O .env local é carregado por main: nenhum teste pode tocar a conta real.
+    monkeypatch.delenv("WEBSHARE_API_KEY", raising=False)
 
 
 class _Scraper:
