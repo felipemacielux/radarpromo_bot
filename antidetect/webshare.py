@@ -5,6 +5,7 @@ conhecia como dele: autorização feita à mão nunca é apagada.
 """
 
 import json
+import logging
 import os
 from ipaddress import IPv4Address
 from pathlib import Path
@@ -13,6 +14,7 @@ from urllib.request import Request, urlopen
 from alertas import enviar_alerta
 from data.models import DB_PATH_PADRAO
 
+logger = logging.getLogger("radarpromo.webshare")
 API = "https://proxy.webshare.io/api/v2/proxy/ipauthorization/"
 
 
@@ -40,6 +42,7 @@ def _chamar(metodo: str, rota: str = "", corpo: dict | None = None) -> dict | No
 def sincronizar_ip() -> None:
     """Autoriza o IP atual se ele mudou; avisa e nunca levanta."""
     if not (os.getenv("PROXY_LIST") and os.getenv("WEBSHARE_API_KEY")):
+        logger.warning("Webshare: PROXY_LIST ou WEBSHARE_API_KEY vazio, IP não verificado")
         return
     try:
         estado = Path(os.getenv("DB_PATH") or DB_PATH_PADRAO).parent / "webshare_ip.txt"
@@ -58,6 +61,7 @@ def sincronizar_ip() -> None:
                 _chamar("DELETE", f"{antigo['id']}/")
             _chamar("POST", corpo={"ip_address": atual})
             enviar_alerta(f"Webshare: IP autorizado atualizado para {atual}")
+        logger.info("Webshare: IP %s autorizado", atual)
         estado.parent.mkdir(parents=True, exist_ok=True)
         estado.write_text(atual)
     except Exception as erro:
