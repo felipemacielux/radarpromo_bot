@@ -6,3 +6,6 @@ __pycache__/
 data/*.db*
 storage/
 backups/
+
+# Clone da landing usado pelo push do bot
+landing/

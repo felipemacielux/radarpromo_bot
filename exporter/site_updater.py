@@ -4,13 +4,16 @@ import json
 import logging
 import os
 import re
+import shutil
 import sqlite3
+import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import unquote
 
 import yaml
 
+from alertas import enviar_alerta
 from data.models import DB_PATH_PADRAO
 from filtro import filtrar_ofertas
 
@@ -80,31 +83,75 @@ def montar_payload(linhas: list[dict], agora: datetime, limite: int = 12) -> tup
     return payload, incluidas
 
 
+def _git(repo: Path, *args: str) -> str:
+    chave = os.getenv("LANDING_SSH_KEY")
+    ambiente = dict(os.environ)
+    if chave:
+        ambiente["GIT_SSH_COMMAND"] = (
+            f"ssh -i {chave} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+        )
+    resultado = subprocess.run(
+        ["git", "-c", "safe.directory=*", "-c", "user.name=RadarPromo Bot", "-c", "user.email=bot@users.noreply.github.com", *args],
+        cwd=repo, env=ambiente, capture_output=True, text=True, timeout=120, check=True,
+    )
+    return resultado.stdout.strip()
+
+
+def _enviar_landing(origem: Path) -> bool:
+    """Copia o ofertas.json para o clone da landing, commita e dá push.
+
+    Também envia commits que ficaram pendentes de um push que falhou antes.
+    """
+    repo = Path(os.getenv("LANDING_REPO_PATH", ""))
+    if not repo.is_dir() or not origem.exists():
+        enviar_alerta("LANDING_REPO_PATH inválido ou sem ofertas.json: nada enviado à landing")
+        return False
+    try:
+        branch = os.getenv("LANDING_GIT_BRANCH", "master")
+        _git(repo, "pull", "--rebase", "origin", branch)
+        destino = repo / "public" / "ofertas.json"
+        destino.parent.mkdir(exist_ok=True)
+        shutil.copyfile(origem, destino)
+        _git(repo, "add", "public/ofertas.json")
+        if _git(repo, "status", "--porcelain", "public/ofertas.json"):
+            _git(repo, "commit", "-m", "chore: atualiza ofertas")
+        if int(_git(repo, "rev-list", "--count", f"origin/{branch}..HEAD")):
+            _git(repo, "push", "origin", f"HEAD:{branch}")
+            logger.info("ofertas.json enviado para a landing")
+        return True
+    except (subprocess.SubprocessError, OSError, ValueError) as erro:
+        detalhe = getattr(erro, "stderr", "") or erro
+        enviar_alerta(f"Falha ao enviar ofertas para a landing: {str(detalhe).strip()[:200]}")
+        return False
+
+
 def publicar(conn: sqlite3.Connection) -> bool:
-    """Grava ofertas.json se o conteúdo mudou. Ainda em modo de teste: não faz push."""
+    """Grava ofertas.json se o conteúdo mudou e, fora do DRY_RUN, envia à landing."""
     agora = datetime.now()
     payload, incluidas = montar_payload(selecionar(conn), agora)
-    pasta = _pasta_dados()
+    destino = _pasta_dados() / "ofertas.json"
+    gravou = False
 
     if not payload["ofertas"]:
         logger.warning("Nenhuma oferta publicável (confira WHATSAPP_GROUP_LINK https://)")
-        return False
+    else:
+        try:
+            anterior = json.loads(destino.read_text(encoding="utf-8"))["ofertas"]
+        except (OSError, ValueError, KeyError):
+            anterior = None
+        if anterior != payload["ofertas"]:
+            temporario = destino.with_suffix(".tmp")
+            temporario.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            temporario.replace(destino)
+            with conn:
+                conn.executemany(
+                    "UPDATE produtos SET exportado_em = ? WHERE id = ?",
+                    [(agora.isoformat(), linha["id"]) for linha in incluidas],
+                )
+            logger.info("%d ofertas gravadas em %s", len(incluidas), destino)
+            gravou = True
 
-    destino = pasta / "ofertas.json"
-    try:
-        anterior = json.loads(destino.read_text(encoding="utf-8"))["ofertas"]
-    except (OSError, ValueError, KeyError):
-        anterior = None
-    if anterior == payload["ofertas"]:
-        return False
-
-    temporario = destino.with_suffix(".tmp")
-    temporario.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    temporario.replace(destino)
-    with conn:
-        conn.executemany(
-            "UPDATE produtos SET exportado_em = ? WHERE id = ?",
-            [(agora.isoformat(), linha["id"]) for linha in incluidas],
-        )
-    logger.info("%d ofertas gravadas em %s", len(incluidas), destino)
-    return True
+    # Roda mesmo sem mudança: reenvia um push que falhou na execução anterior.
+    if os.getenv("DRY_RUN", "true").strip().lower() == "false":
+        _enviar_landing(destino)
+    return gravou

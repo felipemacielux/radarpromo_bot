@@ -1,4 +1,5 @@
 import json
+import subprocess
 from datetime import datetime, timedelta
 
 import pytest
@@ -88,3 +89,50 @@ def test_sem_link_do_grupo_nao_publica(conn, tmp_path, monkeypatch):
     _salvar(conn)
     assert site_updater.publicar(conn) is False
     assert not (tmp_path / "ofertas.json").exists()
+
+
+def _git(*args, cwd):
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                   cwd=cwd, check=True, capture_output=True)
+
+
+@pytest.fixture
+def landing(tmp_path, monkeypatch):
+    bare, clone = tmp_path / "bare.git", tmp_path / "landing"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "master", str(bare)], check=True)
+    subprocess.run(["git", "clone", "-q", str(bare), str(clone)], check=True, capture_output=True)
+    _git("commit", "-q", "--allow-empty", "-m", "init", cwd=clone)
+    _git("push", "-q", "origin", "HEAD:master", cwd=clone)
+    _git("branch", "-q", "--set-upstream-to=origin/master", cwd=clone)
+    monkeypatch.setenv("DRY_RUN", "false")
+    monkeypatch.setenv("LANDING_REPO_PATH", str(clone))
+    monkeypatch.setenv("LANDING_GIT_BRANCH", "master")
+    return bare, clone
+
+
+def _commits(bare):
+    saida = subprocess.run(["git", "rev-list", "--count", "master"], cwd=bare, capture_output=True, text=True)
+    return int(saida.stdout)
+
+
+def test_envia_para_a_landing_uma_vez(conn, landing):
+    bare, clone = landing
+    _salvar(conn)
+    site_updater.publicar(conn)
+    assert _commits(bare) == 2
+    assert (clone / "public" / "ofertas.json").exists()
+    site_updater.publicar(conn)
+    assert _commits(bare) == 2
+
+
+def test_push_que_falhou_e_reenviado_e_gera_alerta(conn, landing, monkeypatch):
+    bare, clone = landing
+    alertas = []
+    monkeypatch.setattr(site_updater, "enviar_alerta", alertas.append)
+    _salvar(conn)
+    original = bare.rename(bare.with_name("fora.git"))
+    site_updater.publicar(conn)
+    assert len(alertas) == 1
+    original.rename(bare)
+    site_updater.publicar(conn)
+    assert _commits(bare) == 2

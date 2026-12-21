@@ -69,6 +69,20 @@ do `undetected-chromedriver`). O `docker-compose.yml` não expõe nenhuma
 porta de entrada — só tráfego de saída — e usa `restart: unless-stopped`.
 O SQLite fica persistido no volume `./storage:/app/storage`.
 
+## Push para a landing
+
+Com `DRY_RUN=false` o bot copia `ofertas.json` para `public/ofertas.json` de um
+clone da landing, commita e dá push (o que dispara o deploy do GitHub Pages).
+No servidor, na pasta do projeto:
+
+```bash
+git clone git@github.com:felipemacielux/radarpromo-landing.git landing
+ssh -i ~/.ssh/radarpromo_landing -o IdentitiesOnly=yes -T git@github.com   # testa a deploy key
+```
+
+A deploy key (`~/.ssh/radarpromo_landing`) tem escrita só nesse repo. Se o push
+falhar, o bot avisa por Telegram e reenvia na próxima execução.
+
 ## Deploy no servidor (Ubuntu)
 
 - `deploy/radarpromo.service`: unit systemd que sobe/derruba o
