@@ -6,6 +6,8 @@ passar a retornar listas vazias (sinal de que o Mercado Livre mudou o markup).
 """
 
 import logging
+import os
+from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
 from selenium.common.exceptions import NoSuchElementException
@@ -15,6 +17,7 @@ from antidetect.behavior import delay_humanizado, scroll_gradual
 from antidetect.captcha import verificar_captcha
 from antidetect.driver_factory import criar_driver
 from antidetect.proxy_manager import ProxyManager
+from data.models import DB_PATH_PADRAO
 from scrapers.base_scraper import BaseScraper
 
 logger = logging.getLogger("radarpromo.mercadolivre")
@@ -99,8 +102,10 @@ class MercadoLivreScraper(BaseScraper):
                     ofertas.append(oferta)
             if not ofertas:
                 # Diagnóstico de lista vazia: proxy/erro de rede, página diferente ou seletor velho.
-                logger.warning("Coleta vazia: %d cards, título=%r, url=%s",
-                               len(cards), driver.title, driver.current_url)
+                logger.warning("Coleta vazia: %d cards, título=%r, url=%s, html=%d bytes",
+                               len(cards), driver.title, driver.current_url, len(driver.page_source))
+                pasta = Path(os.getenv("DB_PATH") or DB_PATH_PADRAO).parent
+                driver.save_screenshot(str(pasta / "coleta_vazia.png"))
         finally:
             driver.quit()
 
