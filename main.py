@@ -62,7 +62,8 @@ def rodar_pipeline_loja(loja: str, config: dict) -> None:
     captcha_backoff = config["antidetect"]["captcha_backoff"]
     try:
         ofertas = scraper.buscar_ofertas()
-    except CaptchaDetectedError:
+    except CaptchaDetectedError as erro:
+        logger.warning("%s: %s", loja, erro)
         backoff_manager.registrar_captcha(
             loja, captcha_backoff["base_minutos"], captcha_backoff["max_minutos"]
         )

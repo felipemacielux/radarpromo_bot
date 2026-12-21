@@ -26,16 +26,23 @@ class CaptchaDetectedError(Exception):
     pass
 
 
-def captcha_detectado(driver) -> bool:
+def _marcador_encontrado(driver) -> str | None:
     # Não olha page_source: páginas normais carregam scripts de reCAPTCHA.
     try:
         corpo = driver.find_element(By.TAG_NAME, "body").text
     except NoSuchElementException:
         corpo = ""
     texto = f"{driver.title or ''} {driver.current_url or ''} {corpo}".lower()
-    return any(marcador in texto for marcador in MARCADORES_CAPTCHA)
+    return next((m for m in MARCADORES_CAPTCHA if m in texto), None)
+
+
+def captcha_detectado(driver) -> bool:
+    return _marcador_encontrado(driver) is not None
 
 
 def verificar_captcha(driver) -> None:
-    if captcha_detectado(driver):
-        raise CaptchaDetectedError("CAPTCHA detectado")
+    marcador = _marcador_encontrado(driver)
+    if marcador:
+        raise CaptchaDetectedError(
+            f"CAPTCHA detectado (marcador={marcador!r}, título={driver.title!r}, url={driver.current_url})"
+        )
