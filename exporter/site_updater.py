@@ -1,6 +1,5 @@
-"""Gera o `ofertas.json` da landing. Único consumidor de affiliate/link_resolver."""
+"""Gera o `ofertas.json` da landing. O link de cada oferta é o do grupo de WhatsApp, nunca o produto/afiliado."""
 
-import csv
 import json
 import logging
 import os
@@ -12,7 +11,6 @@ from urllib.parse import unquote
 
 import yaml
 
-from affiliate.link_resolver import resolver_link
 from data.models import DB_PATH_PADRAO
 from filtro import filtrar_ofertas
 
@@ -49,23 +47,21 @@ def selecionar(conn: sqlite3.Connection) -> list[dict]:
     return filtrar_ofertas([dict(linha) for linha in linhas], config)
 
 
-def montar_payload(linhas: list[dict], agora: datetime, limite: int = 12) -> tuple[dict, list, list]:
-    """Retorna (payload, linhas incluídas, linhas entre as melhores sem link de afiliado)."""
-    exigir = os.getenv("EXIGIR_LINK_AFILIADO", "true").strip().lower() != "false"
-    ofertas, incluidas, pendentes, vistos = [], [], [], set()
+def montar_payload(linhas: list[dict], agora: datetime, limite: int = 12) -> tuple[dict, list]:
+    """Retorna (payload, linhas incluídas)."""
+    # Link público só leva ao grupo: o link de afiliado fica dentro do WhatsApp.
+    link = os.getenv("WHATSAPP_GROUP_LINK", "").strip()
+    if not link.startswith("https://"):
+        return {"atualizado_em": agora.astimezone().isoformat(timespec="seconds"), "ofertas": []}, []
+    ofertas, incluidas, vistos = [], [], set()
     for linha in linhas:
         chave = (linha["titulo"], linha["loja"])
         imagem = linha["imagem"] or ""
         if chave in vistos or not imagem.startswith("https://"):
             continue
         vistos.add(chave)
-        link = resolver_link(linha["url"], linha["loja"])
-        if exigir and link == linha["url"]:
-            if len(pendentes) < limite:
-                pendentes.append(linha)
-            continue
-        if not link.startswith("https://") or len(ofertas) >= limite:
-            continue
+        if len(ofertas) >= limite:
+            break
         desconto = linha["desconto_pct"]
         ofertas.append({
             "id": _id(linha["url"]),
@@ -81,23 +77,17 @@ def montar_payload(linhas: list[dict], agora: datetime, limite: int = 12) -> tup
         })
         incluidas.append(linha)
     payload = {"atualizado_em": agora.astimezone().isoformat(timespec="seconds"), "ofertas": ofertas}
-    return payload, incluidas, pendentes
+    return payload, incluidas
 
 
 def publicar(conn: sqlite3.Connection) -> bool:
     """Grava ofertas.json se o conteúdo mudou. Ainda em modo de teste: não faz push."""
     agora = datetime.now()
-    payload, incluidas, pendentes = montar_payload(selecionar(conn), agora)
-
+    payload, incluidas = montar_payload(selecionar(conn), agora)
     pasta = _pasta_dados()
-    # O dono copia a URL, gera o link no painel e cola em links_afiliados.csv.
-    with open(pasta / "links_pendentes.csv", "w", encoding="utf-8", newline="") as arquivo:
-        csv.writer(arquivo, lineterminator="\n").writerows(
-            (linha["url"], "", linha["titulo"]) for linha in pendentes
-        )
 
     if not payload["ofertas"]:
-        logger.warning("Nenhuma oferta publicável (%d sem link de afiliado)", len(pendentes))
+        logger.warning("Nenhuma oferta publicável (confira WHATSAPP_GROUP_LINK https://)")
         return False
 
     destino = pasta / "ofertas.json"

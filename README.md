@@ -91,14 +91,9 @@ tests/        # testes de lógica pura, sem browser/rede
 deploy/       # systemd unit + script de backup para o servidor Ubuntu
 ```
 
-## Links de afiliado e `ofertas.json`
+## `ofertas.json`
 
 Depois de cada execução o bot grava `storage/ofertas.json` (ainda sem enviar
-para a landing). Só entram ofertas com link de afiliado:
-
-1. Abra `storage/links_pendentes.csv` (`url,,titulo`).
-2. Gere o link de cada produto no painel de afiliados.
-3. Acrescente uma linha `url,link_de_afiliado` em `storage/links_afiliados.csv`.
-
-A próxima execução publica essas ofertas. `EXIGIR_LINK_AFILIADO=false` gera o
-arquivo com links sem comissão, apenas para teste.
+para a landing). O campo `link` de cada oferta é sempre `WHATSAPP_GROUP_LINK`:
+o link de afiliado nunca vai para a página pública. Sem essa variável (https)
+nada é publicado.

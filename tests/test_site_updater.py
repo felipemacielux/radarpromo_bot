@@ -11,8 +11,7 @@ from exporter import site_updater
 @pytest.fixture
 def conn(tmp_path, monkeypatch):
     monkeypatch.setenv("DB_PATH", str(tmp_path / "banco.db"))
-    monkeypatch.setenv("LINKS_AFILIADOS_PATH", str(tmp_path / "links.csv"))
-    monkeypatch.setenv("EXIGIR_LINK_AFILIADO", "false")
+    monkeypatch.setenv("WHATSAPP_GROUP_LINK", "https://chat.whatsapp.com/grupo")
     criar_tabelas()
     conexao = get_connection()
     yield conexao
@@ -40,7 +39,7 @@ def test_item_segue_o_contrato_da_landing(conn, tmp_path):
     assert _ofertas(tmp_path) == [{
         "id": "MLB1", "titulo": "Produto 1", "preco": "149,90", "preco_original": "1.499,00",
         "desconto": 90, "imagem": "https://i/a.webp", "cupom": "",
-        "link": "https://www.mercadolivre.com.br/x/p/MLB51?pdp_filters=item_id%3AMLB1",
+        "link": "https://chat.whatsapp.com/grupo",
         "loja": "Mercado Livre",
     }]
     assert conn.execute("SELECT exportado_em FROM produtos").fetchone()[0]
@@ -84,17 +83,8 @@ def test_ofertas_iguais_nao_reescrevem(conn, tmp_path):
     assert site_updater.publicar(conn) is False
 
 
-def test_sem_link_de_afiliado_nao_publica_e_lista_como_pendente(conn, tmp_path, monkeypatch):
-    monkeypatch.delenv("EXIGIR_LINK_AFILIADO")
-    _salvar(conn, 1)
-    _salvar(conn, 2)
-    pendentes = tmp_path / "links_pendentes.csv"
-
+def test_sem_link_do_grupo_nao_publica(conn, tmp_path, monkeypatch):
+    monkeypatch.setenv("WHATSAPP_GROUP_LINK", "")
+    _salvar(conn)
     assert site_updater.publicar(conn) is False
-    assert len(pendentes.read_text(encoding="utf-8").splitlines()) == 2
-
-    url = conn.execute("SELECT url FROM produtos WHERE titulo = 'Produto 1'").fetchone()[0]
-    (tmp_path / "links.csv").write_text(f"{url},https://meli.la/abc\n", encoding="utf-8")
-    assert site_updater.publicar(conn) is True
-    assert [o["link"] for o in _ofertas(tmp_path)] == ["https://meli.la/abc"]
-    assert pendentes.read_text(encoding="utf-8").count("\n") == 1
+    assert not (tmp_path / "ofertas.json").exists()
