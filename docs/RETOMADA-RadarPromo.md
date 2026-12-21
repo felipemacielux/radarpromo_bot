@@ -1,4 +1,4 @@
-# RETOMADA RadarPromo — status on 2026-12-18
+# RETOMADA RadarPromo — status on 2026-12-21
 
 Read this first, then the plan: `docs/superpowers/plans/2026-12-02-radarpromo-completion.md`.
 Spec: `AJUSTES_RADARPROMO_BOT.md`. Branch: `feat/completar-bot` (pushed to origin on 2026-12-18; no PR yet).
@@ -10,14 +10,21 @@ Execution method chosen by the owner: native (inline), one review of the whole b
 |---|---|
 | 1 to 9 (anti-detection, Docker, database, filter, alerts, scheduler, `ofertas.json` dry run) | done |
 | Extra: Webshare IP auto-authorization (`antidetect/webshare.py`) | done, not yet run against a real IP change |
-| First run on the server (Docker) | **next: waiting for the owner's log** |
+| First run on the server (Docker) | done 2026-12-21, **blocked by Mercado Livre through the Webshare proxy**; retry without proxy on 2026-12-22 |
 | 10 Push to the landing repo | pending |
 | 11 Backup, systemd, 24 h dry run, go-live | pending |
 | Final review of the whole branch (from `1fbb999`) | pending |
 
 81 tests passed on 2026-12-18.
 
-## Next step: first run on the server
+## Next step (2026-12-22): retry without proxy
+
+Server: `radar@srvradar` (192.168.24.20), project in `~/radarpromo`, landing clone in `~/radarpromo/landing`, deploy key `~/.ssh/radarpromo_landing`. Container is **stopped** (`docker compose down`).
+What happened on 2026-12-21: first runs returned 0 offers (Webshare IP not authorized: the `.env` lacked `WEBSHARE_API_KEY`, and the free slot held an old IP, now fixed and auto-managed). After the proxy worked, Mercado Livre answered with CAPTCHA/block and the store was paused with backoff.
+Decision by the owner: wait some hours, then run **once without proxy** (server's residential IP): `sed -i 's/^PROXY_LIST=/#PROXY_LIST=/' .env && git pull && docker compose up -d --build && docker compose logs -f`. If it blocks again, `docker compose down`, read the `marcador=` log line, and consider a paid residential proxy (needs IP-whitelist auth: Chrome ignores user:pass; or a code change).
+New log lines: `Coleta vazia: ...` (+ `storage/coleta_vazia.png`), `Webshare: IP ... autorizado`, and the CAPTCHA marker/title/URL.
+
+## Older next step: first run on the server
 
 Instructions given to the owner: clone the branch, copy `.env` from the dev PC, add `WEBSHARE_API_KEY`,
 `docker compose up -d --build`, `docker compose logs -f`. The bot scrapes once on startup.
