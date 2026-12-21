@@ -5,6 +5,7 @@ validados por inspeção real da página em 2026-09-08; revalidar se o scraper
 passar a retornar listas vazias (sinal de que o Mercado Livre mudou o markup).
 """
 
+import logging
 from urllib.parse import parse_qs, quote, urlsplit
 
 from selenium.common.exceptions import NoSuchElementException
@@ -16,6 +17,7 @@ from antidetect.driver_factory import criar_driver
 from antidetect.proxy_manager import ProxyManager
 from scrapers.base_scraper import BaseScraper
 
+logger = logging.getLogger("radarpromo.mercadolivre")
 URL_OFERTAS_PADRAO = "https://www.mercadolivre.com.br/ofertas"
 
 
@@ -95,6 +97,10 @@ class MercadoLivreScraper(BaseScraper):
                 oferta = self._extrair_oferta(card, seletores)
                 if oferta is not None:
                     ofertas.append(oferta)
+            if not ofertas:
+                # Diagnóstico de lista vazia: proxy/erro de rede, página diferente ou seletor velho.
+                logger.warning("Coleta vazia: %d cards, título=%r, url=%s",
+                               len(cards), driver.title, driver.current_url)
         finally:
             driver.quit()
 
